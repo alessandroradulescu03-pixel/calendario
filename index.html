@@ -134,7 +134,7 @@ h1{font-family:'Fraunces',serif;font-weight:500;font-size:clamp(.85rem,2.8vw,1.1
 .fiocco{position:absolute;top:2px;right:6px;width:30px;z-index:3;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
 .lucchetto{position:absolute;right:8px;bottom:7px;font-size:.72rem;opacity:.85;z-index:6}
 .casella.chiusa{cursor:not-allowed}
-.casella.chiusa .fronte{filter:saturate(.45) brightness(.65)}
+.casella.chiusa .fronte{filter:saturate(.75) brightness(.82)}
 .oggi .fronte{animation:alone 2.2s infinite}
 @keyframes alone{0%,100%{box-shadow:0 0 0 0 rgba(240,198,116,.85),0 10px 22px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 10px rgba(240,198,116,0),0 10px 22px rgba(0,0,0,.5)}}
 
@@ -196,6 +196,10 @@ footer{text-align:center;margin-top:20px;font-family:'Pinyon Script',cursive;fon
 .tocca{font-size:.85rem;letter-spacing:.25em;text-transform:uppercase;color:var(--lilla);animation:tw 2s infinite}
 .salta-intro{position:absolute;bottom:22px;background:none;border:0;color:rgba(199,168,240,.6);font:400 .78rem 'Outfit';cursor:pointer}
 
+#avviso{position:fixed;left:50%;bottom:28px;transform:translate(-50%,30px);opacity:0;z-index:12;pointer-events:none;
+  background:linear-gradient(135deg,#5d3594,#3c1f6b);border:1px solid rgba(240,198,116,.5);color:var(--panna);
+  padding:12px 20px;border-radius:999px;font-size:.9rem;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:.35s}
+#avviso.vis{opacity:1;transform:translate(-50%,0)}
 .cor{position:fixed;top:-12px;width:8px;height:12px;z-index:11;pointer-events:none;animation:cade 1.8s ease-in forwards}
 @keyframes cade{to{transform:translateY(105vh) rotate(720deg);opacity:.2}}
 .scintilla{position:fixed;z-index:30;pointer-events:none;color:var(--oro);font-size:14px;animation:sc .9s ease-out forwards}
@@ -237,21 +241,15 @@ footer{text-align:center;margin-top:20px;font-family:'Pinyon Script',cursive;fon
     <div class="pill" id="count"></div>
     <div class="pill" id="prog"></div>
   </div>
-  <div class="barra">
-    <button class="btn on" id="bAnteprima">👀 Anteprima</button>
-    <button class="btn" id="bReale">📅 Modalità reale</button>
+  <div class="barra" id="barra" style="display:none">
+    <button class="btn" id="bAnteprima">👀 Anteprima</button>
+    <button class="btn on" id="bReale">📅 Modalità reale</button>
     <button class="btn" id="bReset">↺ Richiudi tutto</button>
   </div>
   <div class="tavola">
     <div class="angolo a1"><span>✦</span></div><div class="angolo a2"><span>✦</span></div>
     <div class="angolo a3"><span>✦</span></div><div class="angolo a4"><span>✦</span></div>
     <div class="griglia" id="griglia"></div>
-  </div>
-  <div class="legenda">
-    <span><i style="background:#d9645a"></i>Dolcetto</span>
-    <span><i style="background:#3f9e7c"></i>Buono / attività</span>
-    <span><i style="background:#c9962f"></i>Regalino</span>
-    <span><i style="background:#7b4fc4"></i>Biglietto / ricordo</span>
   </div>
   <footer>con amore, Ale ❤</footer>
 </div>
@@ -303,9 +301,13 @@ const GRANDI={24:"w2 h2",13:"w2",8:"h2",1:"w2",20:"w2",12:"h2",6:"w2",18:"h2",22
 const STILI=["s-velluto","s-panna nastro r-viola","s-oro","s-stelle","s-rosso nastro r-oro","s-pino nastro r-oro","s-fiocchi","s-velluto nastro r-oro","s-panna","s-rosso","s-pino","s-oro nastro r-viola"];
 const FIOCCO=c=>`<svg class="fiocco" viewBox="0 0 40 28"><path d="M20 14 C10 0 0 4 4 12 C7 18 16 16 20 14Z M20 14 C30 0 40 4 36 12 C33 18 24 16 20 14Z" fill="${c}"/><path d="M20 14 L13 27 L17 26 L20 16 L23 26 L27 27Z" fill="${c}" opacity=".85"/><circle cx="20" cy="14" r="4" fill="${c}" stroke="rgba(0,0,0,.2)"/></svg>`;
 
-let modo="anteprima",aperte=new Set();
-try{(JSON.parse(localStorage.getItem("avvento_cami"))||[]).forEach(n=>aperte.add(n))}catch(e){}
-const salva=()=>{try{localStorage.setItem("avvento_cami",JSON.stringify([...aperte]))}catch(e){}};
+// modalità segreta per Ale: aggiungi #anteprima in fondo al link
+let modo="reale",aperte=new Set(),aperteProva=new Set();
+const segreto=location.hash==="#anteprima";
+if(segreto)barra.style.display="flex";
+try{(JSON.parse(localStorage.getItem("avvento_cami_v2"))||[]).forEach(n=>aperte.add(n))}catch(e){}
+window.aperteReali=aperte;
+const salva=()=>{if(modo!=="reale")return;try{localStorage.setItem("avvento_cami_v2",JSON.stringify([...aperte]))}catch(e){}};
 const giornoOggi=()=>{const d=new Date();return d.getMonth()===11?d.getDate():(d.getMonth()<11?0:25)};
 
 // stelle
@@ -330,13 +332,13 @@ function ghirlanda(){
 }
 ghirlanda();let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(ghirlanda,200)});
 
-function disegna(){
+function disegna(){const aperte=modo==="reale"?window.aperteReali:aperteProva;
   const g=document.getElementById("griglia");g.innerHTML="";const oggi=giornoOggi();
   ORDINE.forEach((n,i)=>{
     const c=document.createElement("div");c.className="casella "+(GRANDI[n]||"");
-    const bloccata=modo==="reale"&&n>oggi;
+    const bloccata=modo==="reale"&&n>oggi;const giaAperta=aperte.has(n)&&!bloccata;
     if(bloccata)c.classList.add("chiusa");
-    if(aperte.has(n))c.classList.add("aperta","gia");
+    if(giaAperta)c.classList.add("aperta","gia");
     if(modo==="reale"&&n===oggi&&!aperte.has(n))c.classList.add("oggi");
     const st=n===24?"s-oro nastro r-viola":STILI[(i*5+n)%STILI.length];
     const fc=st.includes("r-viola")?"#8a5ad6":"#f0c674";
@@ -344,8 +346,8 @@ function disegna(){
     c.innerHTML=`<div class="dentro"><span class="em">${GIORNI[n-1][1]}</span><small>${GIORNI[n-1][2]}</small></div>
       <div class="porta"><div class="fronte ${st}">${neve}${st.includes("nastro")?FIOCCO(fc):''}<span class="n">${n}</span><span class="brillo" style="animation-delay:${(i*.6%7).toFixed(1)}s"></span>${bloccata?'<span class="lucchetto">🔒</span>':''}</div><div class="retro"></div></div>`;
     c.onclick=()=>{
-      if(bloccata){c.animate([{transform:"translateX(0)"},{transform:"translateX(-5px)"},{transform:"translateX(5px)"},{transform:"translateX(0)"}],{duration:300});return}
-      if(!aperte.has(n)){aperte.add(n);salva();c.classList.add("aperta","aprendo");c.classList.remove("oggi");setTimeout(()=>{c.classList.remove("aprendo");c.classList.add("gia")},1300);aggiorna();setTimeout(()=>{mostra(n);coriandoli()},800)}
+      if(bloccata){avviso(oggi===0?"Pazienza tata 💜 si comincia il 1° dicembre":`Questa si apre il ${n} dicembre 🔒`);c.animate([{transform:"translateX(0)"},{transform:"translateX(-5px)"},{transform:"translateX(5px)"},{transform:"translateX(0)"}],{duration:300});return}
+      if(!giaAperta){aperte.add(n);salva();c.classList.add("aperta","aprendo");c.classList.remove("oggi");setTimeout(()=>{c.classList.remove("aprendo");c.classList.add("gia")},1300);aggiorna();setTimeout(()=>{mostra(n);coriandoli()},800)}
       else mostra(n);
     };
     g.appendChild(c);
@@ -354,8 +356,8 @@ function disegna(){
 }
 function aggiorna(){
   const m=Math.max(0,Math.ceil((new Date(new Date().getFullYear(),11,25)-new Date())/864e5));
-  count.innerHTML=m>0?`🎅 Mancano <b>${m}</b> giorni a Natale`:"🎄 <b>Buon Natale!</b>";
-  prog.innerHTML=`🎁 Aperte <b>${aperte.size}</b>/24`;
+  count.innerHTML=giornoOggi()===0?`🔒 Si apre il <b>1° dicembre</b> · mancano <b>${m-24}</b> giorni`:m>0?`🎅 Mancano <b>${m}</b> giorni a Natale`:"🎄 <b>Buon Natale!</b>";
+  const A=modo==="reale"?aperte:aperteProva;prog.innerHTML=`🎁 Aperte <b>${[...A].filter(x=>modo!=="reale"||x<=giornoOggi()).length}</b>/24`;
 }
 function mostra(n){
   const[g,e,t,tag,testo,nota]=GIORNI[n-1];
@@ -363,6 +365,8 @@ function mostra(n){
   lTag.textContent=TAG[tag][0];lTag.style.background=TAG[tag][1];lTesto.textContent=testo;lNota.textContent=nota;
   velo.classList.add("vis");
 }
+function avviso(t){let a=document.getElementById("avviso");if(!a){a=document.createElement("div");a.id="avviso";document.body.appendChild(a)}
+  a.textContent=t;a.classList.remove("vis");void a.offsetWidth;a.classList.add("vis");clearTimeout(a._t);a._t=setTimeout(()=>a.classList.remove("vis"),2600)}
 function coriandoli(){
   const col=["#f0c674","#a57be6","#c23b4a","#fff","#e98bd0"];
   for(let i=0;i<45;i++){const s=document.createElement("span");s.className="cor";
@@ -379,7 +383,7 @@ chiudi.onclick=()=>velo.classList.remove("vis");
 velo.onclick=e=>{if(e.target===velo)velo.classList.remove("vis")};
 bAnteprima.onclick=()=>{modo="anteprima";bAnteprima.classList.add("on");bReale.classList.remove("on");disegna()};
 bReale.onclick=()=>{modo="reale";bReale.classList.add("on");bAnteprima.classList.remove("on");disegna()};
-bReset.onclick=()=>{aperte.clear();salva();disegna()};
+bReset.onclick=()=>{(modo==="reale"?aperte:aperteProva).clear();salva();disegna()};
 disegna();
 
 // busta
